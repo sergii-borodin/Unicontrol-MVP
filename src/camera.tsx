@@ -1,0 +1,307 @@
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { captureWindow, outputSize, sourceRect } from "./capture";
+import type { PhotoRequest } from "./data";
+
+type Still = {
+  url: string;
+  blob: Blob;
+};
+
+export function ExamplePhoto({
+  src,
+  alt,
+  className,
+}: {
+  src?: string;
+  alt: string;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(!src);
+
+  useEffect(() => {
+    setFailed(!src);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <span className={`example-fallback ${className ?? ""}`.trim()} role="img" aria-label="Example photo coming">
+        Example photo coming
+      </span>
+    );
+  }
+
+  return (
+    <img
+      className={className}
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export function CameraScreen({
+  photo,
+  onClose,
+  onUse,
+}: {
+  photo: PhotoRequest;
+  onClose: () => void;
+  onUse: (file: File) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const stillRef = useRef<Still | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [still, setStill] = useState<Still | null>(null);
+  const [enlarged, setEnlarged] = useState(false);
+  const [landscape, setLandscape] = useState(false);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    stillRef.current = still;
+  }, [still]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(orientation: landscape)");
+    const update = () => setLandscape(media.matches);
+    update();
+    media.addEventListener("change", update);
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      media.removeEventListener("change", update);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const update = () => {
+      const rect = stage.getBoundingClientRect();
+      setBox({ width: rect.width, height: rect.height });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const video = videoRef.current;
+
+    async function start() {
+      if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+        setBlocked(true);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
+        });
+        if (cancelled) {
+          stopStream(stream);
+          return;
+        }
+        streamRef.current = stream;
+        if (video) {
+          video.srcObject = stream;
+          // A layout change can interrupt play(). The stream itself is still usable.
+          video.play().catch(() => undefined);
+        }
+      } catch {
+        if (!cancelled) setBlocked(true);
+      }
+    }
+
+    void start();
+    return () => {
+      cancelled = true;
+      stopStream(streamRef.current);
+      streamRef.current = null;
+      if (video) video.srcObject = null;
+      if (stillRef.current) URL.revokeObjectURL(stillRef.current.url);
+    };
+  }, []);
+
+  const windowRect = captureWindow(box.width, box.height, photo.shape, landscape);
+  const showGuide = photo.shape === "wide" && !landscape && !still && box.width > 0;
+
+  async function takeFrame() {
+    const video = videoRef.current;
+    const stage = stageRef.current;
+    if (!video || !stage || video.videoWidth === 0) return;
+    const bounds = stage.getBoundingClientRect();
+    const frame = captureWindow(bounds.width, bounds.height, photo.shape, landscape);
+    const source = sourceRect(
+      frame,
+      bounds.width,
+      bounds.height,
+      video.videoWidth,
+      video.videoHeight,
+    );
+    const size = outputSize(source.width, source.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.drawImage(
+      video,
+      source.x,
+      source.y,
+      source.width,
+      source.height,
+      0,
+      0,
+      size.width,
+      size.height,
+    );
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, "image/jpeg", 0.85);
+    });
+    if (!blob) return;
+    if (stillRef.current) URL.revokeObjectURL(stillRef.current.url);
+    const next = { url: URL.createObjectURL(blob), blob };
+    stillRef.current = next;
+    setStill(next);
+  }
+
+  function retake() {
+    if (stillRef.current) URL.revokeObjectURL(stillRef.current.url);
+    stillRef.current = null;
+    setStill(null);
+    void videoRef.current?.play();
+  }
+
+  function usePhoto() {
+    if (!still) return;
+    onUse(new File([still.blob], `${photo.id}.jpg`, { type: "image/jpeg" }));
+  }
+
+  function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (file) onUse(file);
+  }
+
+  return (
+    <div
+      className={landscape ? "camera is-landscape" : "camera"}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="camera-title"
+    >
+      <div className="camera-stage" ref={stageRef}>
+        <video
+          ref={videoRef}
+          className={still ? "camera-video is-hidden" : "camera-video"}
+          autoPlay
+          muted
+          playsInline
+          onLoadedData={() => setReady(true)}
+        />
+        {still ? <img className="camera-still" src={still.url} alt="Photo just taken" /> : null}
+        {showGuide ? (
+          <>
+            <div className="capture-dim" style={{ top: 0, left: 0, right: 0, height: windowRect.y }} />
+            <div
+              className="capture-dim"
+              style={{ top: windowRect.y + windowRect.height, left: 0, right: 0, bottom: 0 }}
+            />
+            <div
+              className="capture-dim"
+              style={{ top: windowRect.y, left: 0, width: windowRect.x, height: windowRect.height }}
+            />
+            <div
+              className="capture-dim"
+              style={{
+                top: windowRect.y,
+                left: windowRect.x + windowRect.width,
+                right: 0,
+                height: windowRect.height,
+              }}
+            />
+            <div
+              className="capture-window"
+              data-capture-window="wide"
+              style={{
+                top: windowRect.y,
+                left: windowRect.x,
+                width: windowRect.width,
+                height: windowRect.height,
+              }}
+            />
+          </>
+        ) : null}
+      </div>
+
+      <div className="camera-chrome">
+        <button type="button" className="camera-cancel" onClick={onClose}>
+          Cancel
+        </button>
+        <div className="camera-heading">
+          <p>Take it like this</p>
+          <h2 id="camera-title">{photo.title}</h2>
+        </div>
+        <button
+          type="button"
+          className={enlarged ? "example-corner is-enlarged" : "example-corner"}
+          onClick={() => setEnlarged((open) => !open)}
+          aria-pressed={enlarged}
+        >
+          <ExamplePhoto
+            src={photo.example}
+            alt={`Example for ${photo.title}`}
+            className="example-shot"
+          />
+          <span className="example-caption">Example photo</span>
+        </button>
+        <div className="camera-actions">
+          {blocked ? <p className="camera-note">The camera could not open.</p> : null}
+          {still ? (
+            <div className="camera-choice">
+              <button type="button" className="btn btn-secondary" onClick={retake}>
+                Retake
+              </button>
+              <button type="button" className="btn btn-primary" onClick={usePhoto}>
+                Use photo
+              </button>
+            </div>
+          ) : null}
+          {!still && !blocked ? (
+            <button
+              type="button"
+              className="shutter"
+              aria-label={`Take photo: ${photo.title}`}
+              disabled={!ready}
+              onClick={() => void takeFrame()}
+            />
+          ) : null}
+          <label className="choose-photo">
+            Choose a photo instead
+            <input
+              type="file"
+              accept="image/*"
+              onChange={chooseFile}
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function stopStream(stream: MediaStream | null) {
+  stream?.getTracks().forEach((track) => track.stop());
+}
