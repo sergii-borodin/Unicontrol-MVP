@@ -816,6 +816,10 @@ input::placeholder {
   right: calc(30% + 24px);
 }
 
+.camera:has(.example-corner.is-docked) .camera-heading {
+  right: 16px;
+}
+
 .camera-heading p {
   font-weight: 700;
 }
@@ -830,12 +834,20 @@ input::placeholder {
   position: absolute;
   top: calc(12px + env(safe-area-inset-top));
   right: 16px;
+  z-index: 3;
   width: 30%;
   padding: 0;
   border: 0;
   background: transparent;
   color: #fff;
   text-align: center;
+}
+
+.example-corner.is-docked {
+  right: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  width: 30%;
 }
 
 .example-shot {

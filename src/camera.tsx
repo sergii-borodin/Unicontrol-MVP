@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import { captureWindow, outputSize, sourceRect } from "./capture";
 import type { PhotoRequest } from "./data";
 
@@ -195,7 +196,7 @@ export function CameraScreen({
     if (file) onUse(file);
   }
 
-  return (
+  return createPortal(
     <div
       className={landscape ? "camera is-landscape" : "camera"}
       role="dialog"
@@ -256,7 +257,22 @@ export function CameraScreen({
         </div>
         <button
           type="button"
-          className={enlarged ? "example-corner is-enlarged" : "example-corner"}
+          className={
+            enlarged
+              ? "example-corner is-enlarged"
+              : showGuide
+                ? "example-corner is-docked"
+                : "example-corner"
+          }
+          style={
+            showGuide && !enlarged
+              ? {
+                  top: windowRect.y,
+                  left: windowRect.x + windowRect.width,
+                  transform: "translate(-100%, calc(-100% - 8px))",
+                }
+              : undefined
+          }
           onClick={() => setEnlarged((open) => !open)}
           aria-pressed={enlarged}
         >
@@ -298,7 +314,8 @@ export function CameraScreen({
           </label>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
