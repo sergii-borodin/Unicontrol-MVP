@@ -14,7 +14,9 @@ export const triChoices: { value: TriState; label: string }[] = [
 ];
 
 export function triLabel(value: TriState): string {
-  return triChoices.find((choice) => choice.value === value)?.label ?? "Not sure";
+  return (
+    triChoices.find((choice) => choice.value === value)?.label ?? "Not sure"
+  );
 }
 
 export type Machine = {
@@ -118,8 +120,6 @@ export type PhotoWhen =
   | "old-system"
   | "midi";
 
-export type PhotoShape = "wide" | "standard";
-
 export type PhotoRule = {
   id: string;
   title: string;
@@ -127,10 +127,6 @@ export type PhotoRule = {
   /** Extra line inside the card. The swing shot uses this for the scale marker. */
   note?: string;
   when: PhotoWhen;
-  /** Wide shots use a 16:9 capture window. Standard shots save the whole preview. */
-  shape: PhotoShape;
-  /** Drop a matching file in public/examples. A missing file shows a placeholder. */
-  example?: string;
 };
 
 export const photoRules: PhotoRule[] = [
@@ -139,8 +135,6 @@ export const photoRules: PhotoRule[] = [
     title: "Whole machine from the side",
     tip: "Step back so the whole machine fits.",
     when: "always",
-    shape: "wide",
-    example: "/examples/side.jpg",
   },
   {
     id: "swing-joint",
@@ -148,40 +142,30 @@ export const photoRules: PhotoRule[] = [
     tip: "Get close to where the boom turns.",
     note: "Tip: put the scale marker next to it, so we can estimate cable lengths.",
     when: "swing-boom",
-    shape: "standard",
-    example: "/examples/swing-joint.jpg",
   },
   {
     id: "tiltrotator",
     title: "Tiltrotator and hoses",
     tip: "Include the hoses where they meet the attachment.",
     when: "tiltrotator",
-    shape: "standard",
-    example: "/examples/tiltrotator.jpg",
   },
   {
     id: "bucket",
     title: "Bucket or attachment",
     tip: "Show the attachment that is on the machine now.",
     when: "no-tiltrotator",
-    shape: "standard",
-    example: "/examples/bucket.jpg",
   },
   {
     id: "old-cab",
     title: "Old display and wiring in the cab",
     tip: "Fine to skip in the demo.",
     when: "old-system",
-    shape: "standard",
-    example: "/examples/old-cab.jpg",
   },
   {
     id: "rear",
     title: "Rear and counterweight",
     tip: "Stand behind the machine, a few steps back.",
     when: "midi",
-    shape: "wide",
-    example: "/examples/rear.jpg",
   },
 ];
 
@@ -201,8 +185,6 @@ export type PhotoRequest = {
   tip: string;
   note?: string;
   reason?: string;
-  shape: PhotoShape;
-  example?: string;
 };
 
 export function photosFor(input: {
@@ -218,8 +200,6 @@ export function photosFor(input: {
       tip: rule.tip,
       note: rule.note,
       reason: reasonFor(rule, input.tiltrotator),
-      shape: rule.shape,
-      example: rule.example,
     }));
 }
 

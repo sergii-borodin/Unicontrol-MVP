@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { CameraScreen, ExamplePhoto } from "./camera";
 import {
   FEEDBACK_URL,
   attachmentQuestions,
@@ -107,9 +105,6 @@ export function PhotosStep({
   onRemove: (id: string) => void;
   onSkip: (id: string) => void;
 }) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const openPhoto = photos.find((item) => item.id === openId) ?? null;
-
   return (
     <section className="screen">
       <h2 aria-live="polite">Photos of your machine</h2>
@@ -127,11 +122,6 @@ export function PhotosStep({
                     <IconCamera />
                   </span>
                   <h3>{photo.title}</h3>
-                  <ExamplePhoto
-                    src={photo.example}
-                    alt=""
-                    className="example-card"
-                  />
                   <Status status={status} />
                 </div>
                 <p className="tip">{photo.tip}</p>
@@ -146,35 +136,29 @@ export function PhotosStep({
                 <div className="actions">
                   {url ? (
                     <>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => setOpenId(photo.id)}
-                      >
-                        Retake
-                      </button>
+                      <CameraButton
+                        label="Retake"
+                        photoTitle={photo.title}
+                        onFile={(file) => onTake(photo.id, file)}
+                      />
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => onRemove(photo.id)}
-                      >
+                        onClick={() => onRemove(photo.id)}>
                         Remove
                       </button>
                     </>
                   ) : (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setOpenId(photo.id)}
-                    >
-                      Take photo
-                    </button>
+                    <CameraButton
+                      label="Take photo"
+                      photoTitle={photo.title}
+                      onFile={(file) => onTake(photo.id, file)}
+                    />
                   )}
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => onSkip(photo.id)}
-                  >
+                    onClick={() => onSkip(photo.id)}>
                     Skip
                   </button>
                 </div>
@@ -185,16 +169,6 @@ export function PhotosStep({
         })}
       </ul>
       <p className="lede">Photos stay on this phone. Nothing is uploaded.</p>
-      {openPhoto ? (
-        <CameraScreen
-          photo={openPhoto}
-          onClose={() => setOpenId(null)}
-          onUse={(file) => {
-            onTake(openPhoto.id, file);
-            setOpenId(null);
-          }}
-        />
-      ) : null}
     </section>
   );
 }
@@ -493,6 +467,34 @@ function MissingControl({
       value={value}
       onChange={(event) => onAnswer(field.id, event.target.value)}
     />
+  );
+}
+
+function CameraButton({
+  label,
+  photoTitle,
+  onFile,
+}: {
+  label: string;
+  photoTitle: string;
+  onFile: (file: File) => void;
+}) {
+  return (
+    <label className="btn btn-primary camera-btn">
+      {label}
+      <input
+        className="camera-input"
+        type="file"
+        accept="image/*"
+        capture="environment"
+        aria-label={`${label}: ${photoTitle}`}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) onFile(file);
+        }}
+      />
+    </label>
   );
 }
 
