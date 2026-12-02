@@ -7,93 +7,69 @@
 
 export type TriState = "yes" | "no" | "not-sure";
 
-export const triChoices: { value: TriState; label: string }[] = [
-  { value: "yes", label: "Yes" },
-  { value: "no", label: "No" },
-  { value: "not-sure", label: "Not sure" },
-];
+export type Audience = "customer" | "dealer";
 
-export function triLabel(value: TriState): string {
-  return (
-    triChoices.find((choice) => choice.value === value)?.label ?? "Not sure"
-  );
-}
-
-export type Machine = {
-  id: string;
-  /** Customer-facing name on screen 1 and in the summary. */
-  label: string;
-  /** Adds the "Boom and swing joint" photo. */
-  swingBoom: boolean;
-  /** Adds the "Rear and counterweight" photo. Midi excavators only. */
-  midi: boolean;
+/**
+ * Fictional demo quote. A real link will be created from the quote
+ * in the order portal and will carry that quote's reference.
+ */
+export type Quote = {
+  ref: string;
+  machine: string;
+  tiltrotator: string;
+  antenna: string;
+  screen: string;
 };
 
-export const machines: Machine[] = [
-  {
-    id: "compact-8",
-    label: "Compact excavator, 8 t",
-    swingBoom: false,
-    midi: false,
-  },
-  {
-    id: "midi-10",
-    label: "Midi excavator, 10 t",
-    swingBoom: false,
-    midi: true,
-  },
-  {
-    id: "crawler-22",
-    label: "Crawler excavator, 22 t",
-    swingBoom: false,
-    midi: false,
-  },
-  {
-    id: "swing-14",
-    label: "Swing boom excavator, 14 t",
-    swingBoom: true,
-    midi: false,
-  },
-  {
-    id: "wheeled-18",
-    label: "Wheeled excavator, 18 t",
-    swingBoom: false,
-    midi: false,
-  },
-  {
-    id: "midi-swing-9",
-    label: "Midi excavator with swing boom, 9 t",
-    swingBoom: true,
-    midi: true,
-  },
-];
+export const SAMPLE_QUOTE: Quote = {
+  ref: "Q-DEMO-001",
+  machine: "Small excavator with swing boom",
+  tiltrotator: "Yes",
+  antenna: "Cab roof",
+  screen: "Large",
+};
 
-export function pickMachineId(): string {
-  const index = Math.floor(Math.random() * machines.length);
-  return machines[index]?.id ?? machineById("").id;
+export function readLaunch(search: string): { quote: Quote; audience: Audience } {
+  const params = new URLSearchParams(search);
+  const ref = params.get("quote")?.trim();
+  const audience = params.get("for") === "dealer" ? "dealer" : "customer";
+  return {
+    audience,
+    quote: ref ? { ...SAMPLE_QUOTE, ref } : SAMPLE_QUOTE,
+  };
 }
 
-export function machineById(id: string): Machine {
-  const found = machines.find((item) => item.id === id);
-  if (found) return found;
-  const fallback = machines[0];
-  if (!fallback) {
-    throw new Error("Add at least one machine in src/data.ts");
-  }
-  return fallback;
+/** Quote values are stored in English. Empty means the quote left it blank. */
+export function parseTri(value: string): TriState | null {
+  const normal = value.trim().toLowerCase();
+  if (normal === "yes") return "yes";
+  if (normal === "no") return "no";
+  if (normal === "not sure" || normal === "not-sure") return "not-sure";
+  return null;
+}
+
+/** Swing and midi still decide photos. The name comes from the quote. */
+export function machineFlags(machine: string): { swingBoom: boolean; midi: boolean } {
+  const name = machine.toLowerCase();
+  return {
+    swingBoom: name.includes("swing"),
+    midi: name.includes("midi"),
+  };
+}
+
+export const quoteFieldIds = ["machine", "tiltrotator", "antenna", "screen"] as const;
+export type QuoteFieldId = (typeof quoteFieldIds)[number];
+
+export function filledQuoteFields(quote: Quote): { id: QuoteFieldId; value: string }[] {
+  return quoteFieldIds.flatMap((id) => {
+    const value = quote[id].trim();
+    return value ? [{ id, value }] : [];
+  });
 }
 
 export type AttachmentId = "tiltrotator" | "quickCoupler" | "oldSystem";
 
 /** Quick coupler is collected, and it does not add a photo. */
-export const attachmentQuestions: { id: AttachmentId; label: string }[] = [
-  { id: "tiltrotator", label: "Tiltrotator" },
-  { id: "quickCoupler", label: "Quick coupler" },
-  { id: "oldSystem", label: "Old machine-control system fitted" },
-];
-
-export const otherAttachmentsLabel = "Other attachments";
-
 export function defaultAttachments(): Record<AttachmentId, TriState> {
   return {
     tiltrotator: "not-sure",
@@ -102,16 +78,15 @@ export function defaultAttachments(): Record<AttachmentId, TriState> {
   };
 }
 
-/**
- * Photo rules, in the order they appear.
- * `when` decides if a card is on the list:
- * - always: every machine
- * - swing-boom: the chosen machine has a swing boom
- * - tiltrotator: tiltrotator answer is yes
- * - no-tiltrotator: tiltrotator answer is no or not sure (the bucket shot)
- * - old-system: old system answer is yes
- * - midi: the chosen machine is a midi excavator
- */
+export type PhotoId =
+  | "rotation-sensor"
+  | "side"
+  | "swing-joint"
+  | "tiltrotator"
+  | "bucket"
+  | "old-cab"
+  | "rear";
+
 export type PhotoWhen =
   | "always"
   | "swing-boom"
@@ -122,93 +97,81 @@ export type PhotoWhen =
 
 export type PhotoShape = "wide" | "standard";
 
+export type ReasonKey =
+  | "swingBoom"
+  | "tiltYes"
+  | "tiltNo"
+  | "tiltNotSure"
+  | "oldSystem"
+  | "midi";
+
 export type PhotoRule = {
-  id: string;
-  title: string;
-  tip: string;
-  /** Extra line inside the card. The swing shot uses this for the scale marker. */
-  note?: string;
+  id: PhotoId;
   when: PhotoWhen;
-  /** Wide shots use a 16:9 capture window. Standard shots save the whole preview. */
   shape: PhotoShape;
+  /** The sensor photo is asked first and marked Needed. */
+  needed?: boolean;
   /** Drop a matching file in public/examples. A missing file shows a placeholder. */
   example?: string;
 };
 
 export const photoRules: PhotoRule[] = [
   {
+    id: "rotation-sensor",
+    when: "tiltrotator",
+    shape: "standard",
+    needed: true,
+    example: "/examples/rotation-sensor.jpg",
+  },
+  {
     id: "side",
-    title: "Whole machine from the side",
-    tip: "Step back so the whole machine fits.",
     when: "always",
     shape: "wide",
     example: "/examples/side.jpg",
   },
   {
     id: "swing-joint",
-    title: "Boom and swing joint",
-    tip: "Get close to where the boom turns.",
-    note: "Tip: put the scale marker next to it, so we can estimate cable lengths.",
     when: "swing-boom",
     shape: "standard",
     example: "/examples/swing-joint.jpg",
   },
   {
     id: "tiltrotator",
-    title: "Tiltrotator and hoses",
-    tip: "Include the hoses where they meet the attachment.",
     when: "tiltrotator",
     shape: "standard",
     example: "/examples/tiltrotator.jpg",
   },
   {
     id: "bucket",
-    title: "Bucket or attachment",
-    tip: "Show the attachment that is on the machine now.",
     when: "no-tiltrotator",
     shape: "standard",
     example: "/examples/bucket.jpg",
   },
   {
     id: "old-cab",
-    title: "Old display and wiring in the cab",
-    tip: "Fine to skip in the demo.",
     when: "old-system",
     shape: "standard",
     example: "/examples/old-cab.jpg",
   },
   {
     id: "rear",
-    title: "Rear and counterweight",
-    tip: "Stand behind the machine, a few steps back.",
     when: "midi",
     shape: "wide",
     example: "/examples/rear.jpg",
   },
 ];
 
-/** Shown under a card when that photo is on the list because of an answer or the machine. */
-export const photoReasons = {
-  swingBoom: "Added because this machine has a swing boom",
-  tiltrotatorYes: "Added because you said tiltrotator: yes",
-  tiltrotatorNo: "Added because you said tiltrotator: no",
-  tiltrotatorNotSure: "Added because you said tiltrotator: not sure",
-  oldSystem: "Added because you said old machine-control system: yes",
-  midi: "Added because this is a midi excavator",
-};
-
 export type PhotoRequest = {
-  id: string;
-  title: string;
-  tip: string;
-  note?: string;
-  reason?: string;
+  id: PhotoId;
   shape: PhotoShape;
   example?: string;
+  needed?: boolean;
+  reason?: ReasonKey;
 };
 
 export function photosFor(input: {
-  machine: Machine;
+  swingBoom: boolean;
+  midi: boolean;
   tiltrotator: TriState;
   oldSystem: TriState;
 }): PhotoRequest[] {
@@ -216,24 +179,22 @@ export function photosFor(input: {
     .filter((rule) => ruleApplies(rule, input))
     .map((rule) => ({
       id: rule.id,
-      title: rule.title,
-      tip: rule.tip,
-      note: rule.note,
-      reason: reasonFor(rule, input.tiltrotator),
       shape: rule.shape,
       example: rule.example,
+      needed: rule.needed,
+      reason: reasonFor(rule, input.tiltrotator),
     }));
 }
 
 function ruleApplies(
   rule: PhotoRule,
-  input: { machine: Machine; tiltrotator: TriState; oldSystem: TriState },
+  input: { swingBoom: boolean; midi: boolean; tiltrotator: TriState; oldSystem: TriState },
 ): boolean {
   switch (rule.when) {
     case "always":
       return true;
     case "swing-boom":
-      return input.machine.swingBoom;
+      return input.swingBoom;
     case "tiltrotator":
       return input.tiltrotator === "yes";
     case "no-tiltrotator":
@@ -241,7 +202,7 @@ function ruleApplies(
     case "old-system":
       return input.oldSystem === "yes";
     case "midi":
-      return input.machine.midi;
+      return input.midi;
     default: {
       const neverWhen: never = rule.when;
       return neverWhen;
@@ -249,22 +210,20 @@ function ruleApplies(
   }
 }
 
-function reasonFor(rule: PhotoRule, tiltrotator: TriState): string | undefined {
+function reasonFor(rule: PhotoRule, tiltrotator: TriState): ReasonKey | undefined {
   switch (rule.when) {
     case "always":
       return undefined;
     case "swing-boom":
-      return photoReasons.swingBoom;
+      return "swingBoom";
     case "tiltrotator":
-      return photoReasons.tiltrotatorYes;
+      return rule.needed ? undefined : "tiltYes";
     case "no-tiltrotator":
-      return tiltrotator === "no"
-        ? photoReasons.tiltrotatorNo
-        : photoReasons.tiltrotatorNotSure;
+      return tiltrotator === "no" ? "tiltNo" : "tiltNotSure";
     case "old-system":
-      return photoReasons.oldSystem;
+      return "oldSystem";
     case "midi":
-      return photoReasons.midi;
+      return "midi";
     default: {
       const neverWhen: never = rule.when;
       return neverWhen;
@@ -272,29 +231,23 @@ function reasonFor(rule: PhotoRule, tiltrotator: TriState): string | undefined {
   }
 }
 
+export type MissingId = "year" | "where" | "who" | "week" | "tiltBrand";
+export type WhereOption = "yard" | "site" | "dealer";
+
 export type MissingField =
-  | { id: string; label: string; kind: "number" | "text" | "week" }
-  | { id: string; label: string; kind: "choice"; options: string[] };
+  | { id: Exclude<MissingId, "where">; kind: "number" | "text" | "week" }
+  | { id: "where"; kind: "choice"; options: WhereOption[] };
 
 /**
  * Sales-gap questions. Each phone shows 2 or 3 of these, chosen on load,
  * so a table of colleagues does not all see the same form.
  */
 export const missingFieldPool: MissingField[] = [
-  { id: "year", label: "Machine year", kind: "number" },
-  {
-    id: "where",
-    label: "Where is the machine during installation?",
-    kind: "choice",
-    options: ["Our yard", "On a site", "At a dealer"],
-  },
-  { id: "who", label: "Who meets the technician?", kind: "text" },
-  { id: "week", label: "Preferred installation week", kind: "week" },
-  {
-    id: "tilt-brand",
-    label: "Is there a tiltrotator brand or model we should know?",
-    kind: "text",
-  },
+  { id: "year", kind: "number" },
+  { id: "where", kind: "choice", options: ["yard", "site", "dealer"] },
+  { id: "who", kind: "text" },
+  { id: "week", kind: "week" },
+  { id: "tiltBrand", kind: "text" },
 ];
 
 export function pickMissingFields(): MissingField[] {
@@ -310,28 +263,21 @@ export function pickMissingFields(): MissingField[] {
   return missingFieldPool.filter((field) => picked.has(field.id));
 }
 
-export function formatAnswer(field: MissingField, value: string): string {
-  if (field.kind === "week") {
-    const match = /^(\d{4})-W(\d{2})$/.exec(value);
-    if (match) {
-      return `Week ${Number(match[2])}, ${match[1]}`;
-    }
-  }
-  return value;
+export function weekParts(value: string): { week: number; year: string } | null {
+  const match = /^(\d{4})-W(\d{2})$/.exec(value);
+  if (!match?.[1] || !match[2]) return null;
+  return { year: match[1], week: Number(match[2]) };
 }
 
-export const checklist: { id: string; label: string }[] = [
-  { id: "battery", label: "Battery charged" },
-  { id: "fuel", label: "Fuel tank filled" },
-  { id: "cab", label: "Cab cleared of tools and loose items" },
-  { id: "parked", label: "Machine parked on firm ground, easy to reach" },
-];
+export const checklistIds = ["battery", "fuel", "cab", "parked"] as const;
+export type ChecklistId = (typeof checklistIds)[number];
 
-export const nextSteps: string[] = [
-  "We prepare the kit for your machine",
-  "Your technician gets a briefing for this machine",
-  "We confirm the installation date with you.",
-];
+export const nextStepIds = ["kit", "briefing", "date"] as const;
+export type NextStepId = (typeof nextStepIds)[number];
+
+/** Sales has not decided the offer. Do not add an amount here. */
+export const INCENTIVE_TEXT =
+  "Complete this before your installation and get a discount on it.";
 
 /**
  * Paste a form URL to show "What's missing in this sketch?" on the last screen.

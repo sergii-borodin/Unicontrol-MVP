@@ -110,6 +110,7 @@ img {
   color: var(--muted);
   text-align: center;
   border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
 }
 
 .header {
@@ -126,9 +127,53 @@ img {
 }
 
 h1 {
+  min-width: 0;
   font-size: 20px;
   font-weight: 700;
   line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.header-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.quote-ref {
+  min-width: 0;
+  color: var(--muted);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.lang-switch {
+  display: flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.lang-switch button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lang-switch button + button {
+  border-left: 1px solid var(--border);
+}
+
+.lang-switch button.is-selected {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 #step-heading {
@@ -287,6 +332,7 @@ h3 {
 input[type="text"],
 input[type="number"],
 input[type="week"],
+textarea,
 select {
   display: block;
   width: 100%;
@@ -327,9 +373,80 @@ input[type="number"] {
   appearance: textfield;
 }
 
-input::placeholder {
+textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+
+input::placeholder,
+textarea::placeholder {
   color: var(--muted);
   opacity: 1;
+}
+
+.pill {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: rgba(254, 197, 43, 0.16);
+  color: var(--attention);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.text-button {
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.callout {
+  margin-top: 8px;
+  color: var(--attention);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.callout:empty {
+  display: none;
+}
+
+.tag-needed {
+  margin-top: 8px;
+}
+
+.record {
+  padding: 0;
+}
+
+.record summary {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 16px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.record-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 16px 16px;
+}
+
+.record-body .summary-block + .summary-block {
+  margin-top: 0;
 }
 
 .photo-list,

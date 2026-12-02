@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import { captureWindow, outputSize, sourceRect } from "./capture";
-import type { PhotoRequest } from "./data";
+import type { PhotoShape } from "./data";
+import { useI18n } from "./i18n";
+import { fill } from "./strings";
+
+type CameraPhoto = {
+  id: string;
+  title: string;
+  shape: PhotoShape;
+  example?: string;
+};
 
 type Still = {
   url: string;
@@ -12,10 +21,12 @@ export function ExamplePhoto({
   src,
   alt,
   className,
+  fallback,
 }: {
   src?: string;
   alt: string;
   className?: string;
+  fallback: string;
 }) {
   const [failed, setFailed] = useState(!src);
 
@@ -25,8 +36,8 @@ export function ExamplePhoto({
 
   if (!src || failed) {
     return (
-      <span className={`example-fallback ${className ?? ""}`.trim()} role="img" aria-label="Example photo coming">
-        Example photo coming
+      <span className={`example-fallback ${className ?? ""}`.trim()} role="img" aria-label={fallback}>
+        {fallback}
       </span>
     );
   }
@@ -46,10 +57,11 @@ export function CameraScreen({
   onClose,
   onUse,
 }: {
-  photo: PhotoRequest;
+  photo: CameraPhoto;
   onClose: () => void;
   onUse: (file: File) => void;
 }) {
+  const { copy } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -212,7 +224,7 @@ export function CameraScreen({
           playsInline
           onLoadedData={() => setReady(true)}
         />
-        {still ? <img className="camera-still" src={still.url} alt="Photo just taken" /> : null}
+        {still ? <img className="camera-still" src={still.url} alt={copy.justTaken} /> : null}
         {showGuide ? (
           <>
             <div className="capture-dim" style={{ top: 0, left: 0, right: 0, height: windowRect.y }} />
@@ -249,10 +261,10 @@ export function CameraScreen({
 
       <div className="camera-chrome">
         <button type="button" className="camera-cancel" onClick={onClose}>
-          Cancel
+          {copy.cancel}
         </button>
         <div className="camera-heading">
-          <p>Take it like this</p>
+          <p>{copy.takeItLikeThis}</p>
           <h2 id="camera-title">{photo.title}</h2>
         </div>
         <button
@@ -278,20 +290,21 @@ export function CameraScreen({
         >
           <ExamplePhoto
             src={photo.example}
-            alt={`Example for ${photo.title}`}
+            alt={fill(copy.exampleAlt, { title: photo.title })}
             className="example-shot"
+            fallback={copy.exampleComing}
           />
-          <span className="example-caption">Example photo</span>
+          <span className="example-caption">{copy.examplePhoto}</span>
         </button>
         <div className="camera-actions">
-          {blocked ? <p className="camera-note">The camera could not open.</p> : null}
+          {blocked ? <p className="camera-note">{copy.cameraBlocked}</p> : null}
           {still ? (
             <div className="camera-choice">
               <button type="button" className="btn btn-secondary" onClick={retake}>
-                Retake
+                {copy.retake}
               </button>
               <button type="button" className="btn btn-primary" onClick={usePhoto}>
-                Use photo
+                {copy.usePhoto}
               </button>
             </div>
           ) : null}
@@ -299,13 +312,13 @@ export function CameraScreen({
             <button
               type="button"
               className="shutter"
-              aria-label={`Take photo: ${photo.title}`}
+              aria-label={fill(copy.shutter, { title: photo.title })}
               disabled={!ready}
               onClick={() => void takeFrame()}
             />
           ) : null}
           <label className="choose-photo">
-            Choose a photo instead
+            {copy.chooseInstead}
             <input
               type="file"
               accept="image/*"
